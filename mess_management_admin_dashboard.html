@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Mess Admin</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg:#f8f9fb;--surface:#ffffff;--surface2:#f1f3f7;--border:#e5e7eb;
+--text:#111827;--text2:#6b7280;--text3:#9ca3af;
+--primary:#4f46e5;--primary-light:#eef2ff;--primary-dark:#3730a3;
+--green:#10b981;--green-light:#ecfdf5;
+--amber:#f59e0b;--amber-light:#fffbeb;
+--red:#ef4444;--red-light:#fef2f2;
+--blue:#3b82f6;--blue-light:#eff6ff;
+--purple:#8b5cf6;--purple-light:#f5f3ff;
+--sidebar-w:240px;--nav-h:60px;
+}
+[data-theme="dark"]{
+--bg:#0f1117;--surface:#1a1d27;--surface2:#252836;--border:#2d3147;
+--text:#f1f5f9;--text2:#94a3b8;--text3:#64748b;
+--primary-light:#1e1b4b;--green-light:#022c22;--amber-light:#1c1506;
+--red-light:#1c0f0f;--blue-light:#0c1a2e;--purple-light:#1e1030;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh;overflow-x:hidden}
+
+/* Sidebar */
+#sidebar{position:fixed;left:0;top:0;bottom:0;width:var(--sidebar-w);background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:transform .25s ease,width .25s ease;z-index:100}
+#sidebar.collapsed{width:60px}
+#sidebar.collapsed .nav-label,.sidebar-logo-text,.sidebar-section-label{display:none}
+#sidebar.collapsed .nav-item{justify-content:center;padding:10px}
+#sidebar.collapsed .nav-icon{margin:0}
+.sidebar-header{padding:16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);min-height:var(--nav-h)}
+.logo-box{width:32px;height:32px;background:var(--primary);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo-box svg{color:#fff}
+.sidebar-logo-text{font-weight:700;font-size:15px;color:var(--text)}
+.sidebar-logo-sub{font-size:11px;color:var(--text2)}
+.sidebar-nav{flex:1;overflow-y:auto;padding:12px 8px}
+.sidebar-section-label{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;padding:8px 8px 4px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;color:var(--text2);transition:all .15s;margin-bottom:2px;white-space:nowrap}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--primary-light);color:var(--primary);font-weight:500}
+.nav-icon{width:18px;height:18px;flex-shrink:0}
+.nav-label{font-size:13.5px}
+.nav-badge{margin-left:auto;background:var(--red);color:#fff;font-size:10px;font-weight:600;padding:1px 6px;border-radius:20px}
+.sidebar-footer{padding:12px;border-top:1px solid var(--border)}
+
+/* Topbar */
+#topbar{position:fixed;top:0;left:var(--sidebar-w);right:0;height:var(--nav-h);background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:12px;z-index:99;transition:left .25s ease}
+#topbar.collapsed{left:60px}
+.topbar-title{font-weight:600;font-size:15px}
+.topbar-spacer{flex:1}
+.search-wrap{position:relative;flex:1;max-width:320px}
+.search-wrap input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 12px 7px 34px;font-size:13px;color:var(--text);outline:none}
+.search-wrap input:focus{border-color:var(--primary)}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text3)}
+.topbar-btn{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;background:none;border:1px solid var(--border);color:var(--text2);position:relative;transition:all .15s}
+.topbar-btn:hover{background:var(--surface2);color:var(--text)}
+.notif-dot{position:absolute;top:7px;right:7px;width:7px;height:7px;background:var(--red);border-radius:50%;border:1.5px solid var(--surface)}
+.avatar{width:36px;height:36px;background:var(--primary);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:13px;cursor:pointer;flex-shrink:0}
+
+/* Main */
+#main{margin-left:var(--sidebar-w);padding-top:var(--nav-h);transition:margin-left .25s ease;min-height:100vh}
+#main.collapsed{margin-left:60px}
+.main-inner{padding:24px}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+.card-sm{padding:16px}
+
+/* Grid */
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.grid6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+
+/* Welcome */
+.welcome-band{background:linear-gradient(135deg,var(--primary) 0%,#7c3aed 100%);border-radius:14px;padding:24px 28px;color:#fff;display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;overflow:hidden;position:relative}
+.welcome-band::after{content:'';position:absolute;right:-40px;top:-40px;width:200px;height:200px;background:rgba(255,255,255,.07);border-radius:50%}
+.welcome-title{font-size:22px;font-weight:700;margin-bottom:4px}
+.welcome-sub{font-size:13px;opacity:.85;margin-bottom:16px}
+.quick-actions{display:flex;gap:8px;flex-wrap:wrap}
+.qa-btn{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);color:#fff;padding:7px 14px;border-radius:8px;font-size:12.5px;font-weight:500;cursor:pointer;transition:all .15s;white-space:nowrap}
+.qa-btn:hover{background:rgba(255,255,255,.28)}
+.welcome-illus{font-size:72px;opacity:.15;position:absolute;right:20px;bottom:-10px;line-height:1}
+
+/* Stat cards */
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;display:flex;align-items:center;gap:14px}
+.stat-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.stat-val{font-size:24px;font-weight:700;line-height:1.1}
+.stat-label{font-size:12px;color:var(--text2);margin-bottom:2px}
+.stat-change{font-size:11.5px;margin-top:4px}
+.stat-change.up{color:var(--green)}
+.stat-change.down{color:var(--red)}
+.stat-change.neutral{color:var(--text2)}
+
+/* Chart section */
+.chart-wrap{position:relative;width:100%;height:220px}
+
+/* Table */
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11.5px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;padding:8px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:12px 12px;border-bottom:1px solid var(--border);font-size:13px;color:var(--text)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface2)}
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:500}
+.badge.success{background:var(--green-light);color:var(--green)}
+.badge.warning{background:var(--amber-light);color:var(--amber)}
+.badge.danger{background:var(--red-light);color:var(--red)}
+.badge.info{background:var(--blue-light);color:var(--blue)}
+.badge.purple{background:var(--purple-light);color:var(--purple)}
+
+/* Actions */
+.action-btn{padding:5px 12px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);transition:all .15s}
+.action-btn:hover{background:var(--surface2)}
+.action-btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.action-btn.primary:hover{background:var(--primary-dark)}
+
+/* Poll */
+.poll-option{margin-bottom:12px}
+.poll-label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.poll-bar{height:8px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.poll-fill{height:100%;border-radius:4px;background:var(--primary);transition:width .6s ease}
+
+/* Feedback card */
+.feedback-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.stars{color:var(--amber);font-size:13px;margin-bottom:4px}
+.feedback-text{font-size:12.5px;color:var(--text2);line-height:1.5}
+.feedback-meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.feedback-name{font-size:12px;font-weight:500}
+
+/* Quick action cards */
+.qac{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;text-align:center;cursor:pointer;transition:all .15s}
+.qac:hover{border-color:var(--primary);background:var(--primary-light)}
+.qac:hover .qac-icon{background:var(--primary);color:#fff}
+.qac-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;background:var(--surface2);color:var(--primary);transition:all .15s}
+.qac-title{font-size:13px;font-weight:500}
+.qac-sub{font-size:11.5px;color:var(--text2);margin-top:3px}
+
+/* Toggle sidebar btn */
+#toggle-btn{background:none;border:none;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:6px}
+#toggle-btn:hover{background:var(--surface2);color:var(--text)}
+
+/* Section header */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.section-title{font-size:15px;font-weight:600}
+.section-sub{font-size:12px;color:var(--text2);margin-top:1px}
+.view-all{font-size:12px;color:var(--primary);cursor:pointer;font-weight:500}
+.view-all:hover{text-decoration:underline}
+
+/* Avatar small */
+.av-sm{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0}
+
+/* Divider */
+.divider{height:1px;background:var(--border);margin:20px 0}
+
+/* Responsive */
+@media(max-width:900px){
+  .grid6{grid-template-columns:repeat(3,1fr)}
+  .grid4{grid-template-columns:repeat(2,1fr)}
+  .grid3{grid-template-columns:1fr 1fr}
+}
+@media(max-width:640px){
+  .grid6,.grid4,.grid3,.grid2{grid-template-columns:1fr 1fr}
+  .grid6{grid-template-columns:1fr 1fr 1fr}
+  #sidebar{transform:translateX(-100%)}
+  #sidebar.mobile-open{transform:translateX(0)}
+  #main,#topbar{margin-left:0!important;left:0!important}
+  .main-inner{padding:16px}
+  .welcome-title{font-size:17px}
+}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+
+svg.icon{display:inline-block;vertical-align:middle}
+
+/* Overlay for mobile */
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99}
+</style>
+</head>
+<body>
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Mess Management Admin Dashboard — overview of students, revenue, attendance, and recent activity</h2>
+
+<div id="overlay" onclick="closeMobileSidebar()"></div>
+
+<!-- Sidebar -->
+<aside id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo-box">
+      <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 2h18M3 8h18M3 14h18M3 20h18"/></svg>
+    </div>
+    <div class="sidebar-logo-text">
+      MessAdmin
+      <div class="sidebar-logo-sub" style="font-weight:400">Management Suite</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-label">Overview</div>
+    <div class="nav-item active" onclick="setPage('dashboard')">
+      <svg class="icon nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span class="nav-label">Dashboard</span>
+    </div>
+    <div class="nav-item" onclick="setPage('settings')">
+      <svg class="icon nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span class="nav-label">Mess Settings</span>
+    </div>
+    <div class="sidebar-section-label" style="margin-top:8px">Students</div>
+    <div class="nav-item" onclick="setPage('requests')">
+      <svg class="icon nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span class="nav-label">Join Requests</span>
+      <span class="nav-badge">7</span>
+    </div>
+    <div class="nav-item" onclick="setPage('students')">
+      <svg class="icon nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span class="nav-label">Students</span>
+    </div>
+    <div class="sidebar-section-label" style="margin-top:8px">Operations</div>
+    <div class="nav-item" onclick="setPage('polls')">
+      <svg class="icon nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+      <span class="nav-label">Poll Management</span>
+    </div>
+    <div class="nav-item" onclick="setPage('orders')">
+      <svg class="icon nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      <span class="nav-label">Kitchen Orders</span>
+      <span class="nav-badge">3</span>
+    </div>
+    <div class="nav-item" onclick="setPage('transactions')">
+      <svg class="icon nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+      <span class="nav-label">Transactions</span>
+    </div>
+    <div class="sidebar-section-label" style="margin-top:8px">Engagement</div>
+    <div class="nav-item" onclick="setPage('feedback')">
+      <svg class="icon nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span class="nav-label">Feedback</span>
+    </div>
+    <div class="nav-item" onclick="setPage('attendance')">
+      <svg class="icon nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span class="nav-label">Attendance</span>
+    </div>
+    <div class="nav-item" onclick="setPage('announcements')">
+      <svg class="icon nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 17H2a3 3 0 0 0 3-3V9a7 7 0 0 1 14 0v5a3 3 0 0 0 3 3zm-8.27 4a2 2 0 0 1-3.46 0"/></svg>
+      <span class="nav-label">Announcements</span>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="nav-item">
+      <div class="av-sm" style="background:var(--primary-light);color:var(--primary)">SA</div>
+      <div class="nav-label" style="line-height:1.2"><div style="font-size:13px;font-weight:500">Super Admin</div><div style="font-size:11px;color:var(--text2)">admin@mess.edu</div></div>
+    </div>
+  </div>
+</aside>
+
+<!-- Topbar -->
+<header id="topbar">
+  <button id="toggle-btn" onclick="toggleSidebar()" aria-label="Toggle sidebar">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+  <div class="topbar-title" id="topbar-title">Dashboard</div>
+  <div class="topbar-spacer"></div>
+  <div class="search-wrap">
+    <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="text" placeholder="Search students, orders…" aria-label="Search"/>
+  </div>
+  <button class="topbar-btn" aria-label="Notifications">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 17H2a3 3 0 0 0 3-3V9a7 7 0 0 1 14 0v5a3 3 0 0 0 3 3zm-8.27 4a2 2 0 0 1-3.46 0"/></svg>
+    <span class="notif-dot"></span>
+  </button>
+  <button class="topbar-btn" onclick="toggleTheme()" aria-label="Toggle dark mode" id="theme-btn">
+    <svg id="theme-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    <svg id="theme-icon-moon" style="display:none" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+  </button>
+  <div class="avatar" onclick="alert('Profile dropdown — see full React version')">SA</div>
+</header>
+
+<!-- Main content -->
+<main id="main">
+<div class="main-inner" id="page-content">
+</div>
+</main>
+
+<script>
+let sidebarCollapsed = false;
+let isDark = false;
+
+function toggleSidebar(){
+  const sb = document.getElementById('sidebar');
+  const main = document.getElementById('main');
+  const tb = document.getElementById('topbar');
+  if(window.innerWidth <= 640){
+    sb.classList.toggle('mobile-open');
+    document.getElementById('overlay').style.display = sb.classList.contains('mobile-open') ? 'block' : 'none';
+  } else {
+    sidebarCollapsed = !sidebarCollapsed;
+    sb.classList.toggle('collapsed', sidebarCollapsed);
+    main.classList.toggle('collapsed', sidebarCollapsed);
+    tb.classList.toggle('collapsed', sidebarCollapsed);
+  }
+}
+function closeMobileSidebar(){
+  document.getElementById('sidebar').classList.remove('mobile-open');
+  document.getElementById('overlay').style.display = 'none';
+}
+function toggleTheme(){
+  isDark = !isDark;
+  document.documentElement.setAttribute('data-theme', isDark ? 'dark' : '');
+  document.getElementById('theme-icon-sun').style.display = isDark ? 'none' : '';
+  document.getElementById('theme-icon-moon').style.display = isDark ? '' : 'none';
+  if(currentPage === 'dashboard') setTimeout(renderCharts, 50);
+}
+
+function setPage(page){
+  currentPage = page;
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  event && event.currentTarget && event.currentTarget.classList.add('active');
+  document.getElementById('topbar-title').textContent = page.charAt(0).toUpperCase() + page.slice(1).replace(/([A-Z])/g,' $1');
+  renderPage(page);
+}
+
+let currentPage = 'dashboard';
+let chartInstances = {};
+
+function destroyCharts(){
+  Object.values(chartInstances).forEach(c => c && c.destroy());
+  chartInstances = {};
+}
+
+const joinRequests = [
+  {name:'Arjun Sharma',prn:'2021BCE1001',branch:'Computer Eng.',hostel:'Block A',status:'pending'},
+  {name:'Priya Patel',prn:'2021ECE2034',branch:'Electronics',hostel:'Block B',status:'approved'},
+  {name:'Rohit Desai',prn:'2022ME3012',branch:'Mechanical',hostel:'Block C',status:'pending'},
+  {name:'Sneha Kulkarni',prn:'2022CE4021',branch:'Civil Eng.',hostel:'Block A',status:'pending'},
+  {name:'Mayur Jadhav',prn:'2021IT5009',branch:'IT',hostel:'Block D',status:'rejected'},
+  {name:'Anjali Rane',prn:'2023CS6018',branch:'Computer Sci.',hostel:'Block B',status:'approved'},
+  {name:'Vikram Nair',prn:'2023EEE7043',branch:'Electrical',hostel:'Block C',status:'pending'},
+];
+
+const payments = [
+  {student:'Arjun Sharma',amount:'₹3,200',date:'Jun 18',status:'overdue'},
+  {student:'Rohit Desai',amount:'₹3,200',date:'Jun 20',status:'pending'},
+  {student:'Sneha Kulkarni',amount:'₹3,200',date:'Jun 15',status:'overdue'},
+  {student:'Vikram Nair',amount:'₹3,200',date:'Jun 22',status:'pending'},
+  {student:'Riya Mehta',amount:'₹3,200',date:'Jun 21',status:'paid'},
+];
+
+const feedbacks = [
+  {name:'Priya Patel',rating:5,text:'Food quality has improved a lot this month. The paneer dishes are excellent!',date:'2h ago'},
+  {name:'Mayur Jadhav',rating:3,text:'Waiting time for dinner is too long. Please increase serving staff on weekends.',date:'5h ago'},
+  {name:'Anjali Rane',rating:4,text:'Loved the new breakfast menu additions. Keep it up!',date:'1d ago'},
+  {name:'Karan Singh',rating:2,text:'Rice was undercooked yesterday. Hoping for improvement.',date:'2d ago'},
+];
+
+const poll = {
+  title:'Preferred Dinner Timing',
+  total:187,
+  options:[
+    {label:'7:00 PM – 8:30 PM',votes:89},
+    {label:'7:30 PM – 9:00 PM',votes:62},
+    {label:'8:00 PM – 9:30 PM',votes:36},
+  ]
+};
+
+function badgeHtml(status){
+  const map = {approved:'success',pending:'warning',rejected:'danger',paid:'success',overdue:'danger',active:'info'};
+  return `<span class="badge ${map[status]||'info'}">${status.charAt(0).toUpperCase()+status.slice(1)}</span>`;
+}
+
+function renderPage(page){
+  destroyCharts();
+  const el = document.getElementById('page-content');
+  if(page === 'dashboard'){
+    el.innerHTML = dashboardHTML();
+    setTimeout(renderCharts, 80);
+  } else {
+    el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:300px;color:var(--text2)">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.3;margin-bottom:12px"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>
+      <div style="font-size:16px;font-weight:500;margin-bottom:6px">${page.charAt(0).toUpperCase()+page.slice(1)} Page</div>
+      <div style="font-size:13px">Full implementation available in the React + Vite project</div>
+    </div>`;
+  }
+}
+
+function dashboardHTML(){
+  const req = joinRequests.map(r => `<tr>
+    <td><div style="display:flex;align-items:center;gap:8px">
+      <div class="av-sm" style="background:var(--primary-light);color:var(--primary)">${r.name.split(' ').map(x=>x[0]).join('')}</div>
+      <span style="font-weight:500">${r.name}</span>
+    </div></td>
+    <td style="color:var(--text2);font-family:monospace;font-size:12px">${r.prn}</td>
+    <td>${r.branch}</td>
+    <td>${r.hostel}</td>
+    <td>${badgeHtml(r.status)}</td>
+    <td><div style="display:flex;gap:6px">
+      ${r.status==='pending'?`<button class="action-btn primary" onclick="event.stopPropagation()">Approve</button><button class="action-btn" onclick="event.stopPropagation()">Reject</button>`:`<button class="action-btn" onclick="event.stopPropagation()">View</button>`}
+    </div></td>
+  </tr>`).join('');
+
+  const pmt = payments.map(p => `<tr>
+    <td style="font-weight:500">${p.student}</td>
+    <td style="font-weight:600">${p.amount}</td>
+    <td style="color:var(--text2)">${p.date}</td>
+    <td>${badgeHtml(p.status)}</td>
+  </tr>`).join('');
+
+  const fb = feedbacks.map(f => `
+    <div class="feedback-card">
+      <div class="stars">${'★'.repeat(f.rating)}${'☆'.repeat(5-f.rating)}</div>
+      <div class="feedback-text">${f.text}</div>
+      <div class="feedback-meta">
+        <span class="feedback-name">${f.name}</span>
+        <span style="font-size:11px;color:var(--text3)">${f.date}</span>
+      </div>
+    </div>`).join('');
+
+  const pollOpts = poll.options.map(o => {
+    const pct = Math.round(o.votes/poll.total*100);
+    return `<div class="poll-option">
+      <div class="poll-label"><span>${o.label}</span><span style="font-weight:600">${pct}%</span></div>
+      <div class="poll-bar"><div class="poll-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+
+  return `
+  <!-- Welcome -->
+  <div class="welcome-band">
+    <div style="position:relative;z-index:1">
+      <div class="welcome-title">Welcome back, Admin! 👋</div>
+      <div class="welcome-sub">${new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</div>
+      <div class="quick-actions">
+        <button class="qa-btn" onclick="setPage('requests')">+ Approve Requests</button>
+        <button class="qa-btn" onclick="setPage('announcements')">📢 Announce</button>
+        <button class="qa-btn" onclick="setPage('orders')">🍽 Kitchen Orders</button>
+        <button class="qa-btn" onclick="setPage('attendance')">✅ Attendance</button>
+      </div>
+    </div>
+    <div class="welcome-illus">🍛</div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid6" style="margin-bottom:20px">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:var(--blue-light)">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </div>
+      <div><div class="stat-label">Total Students</div><div class="stat-val">342</div><div class="stat-change up">↑ 12 this month</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:var(--amber-light)">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+      </div>
+      <div><div class="stat-label">Pending Requests</div><div class="stat-val">7</div><div class="stat-change neutral">Needs review</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:var(--red-light)">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+      </div>
+      <div><div class="stat-label">Pending Payments</div><div class="stat-val">28</div><div class="stat-change down">↑ 5 overdue</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:var(--purple-light)">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+      </div>
+      <div><div class="stat-label">Active Poll</div><div class="stat-val">1</div><div class="stat-change neutral">187 votes</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:var(--green-light)">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+      </div>
+      <div><div class="stat-label">Monthly Revenue</div><div class="stat-val" style="font-size:18px">₹10.9L</div><div class="stat-change up">↑ 8.2%</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:var(--blue-light)">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      </div>
+      <div><div class="stat-label">Attendance</div><div class="stat-val">87%</div><div class="stat-change up">↑ 3% this week</div></div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="grid3" style="margin-bottom:20px">
+    <div class="card" style="grid-column:span 1">
+      <div class="section-header"><div><div class="section-title">Student Growth</div><div class="section-sub">Past 6 months</div></div></div>
+      <div class="chart-wrap"><canvas id="chartGrowth" role="img" aria-label="Student enrollment growth over 6 months">Monthly student count trend</canvas></div>
+    </div>
+    <div class="card" style="grid-column:span 1">
+      <div class="section-header"><div><div class="section-title">Revenue</div><div class="section-sub">Monthly in ₹L</div></div></div>
+      <div class="chart-wrap"><canvas id="chartRevenue" role="img" aria-label="Monthly revenue trend in lakhs">Monthly revenue in Indian Rupee Lakhs</canvas></div>
+    </div>
+    <div class="card" style="grid-column:span 1">
+      <div class="section-header"><div><div class="section-title">Attendance</div><div class="section-sub">Weekly %</div></div></div>
+      <div class="chart-wrap"><canvas id="chartAttendance" role="img" aria-label="Weekly attendance percentage">Weekly meal attendance percentage</canvas></div>
+    </div>
+  </div>
+
+  <!-- Join requests + Poll -->
+  <div class="grid2" style="margin-bottom:20px">
+    <div class="card" style="overflow:hidden;padding:0">
+      <div style="padding:18px 20px 12px" class="section-header">
+        <div><div class="section-title">Recent Join Requests</div><div class="section-sub">7 pending approvals</div></div>
+        <span class="view-all" onclick="setPage('requests')">View all →</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>Name</th><th>PRN</th><th>Branch</th><th>Hostel</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>${req}</tbody></table>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <div class="section-header" style="margin-bottom:14px">
+          <div><div class="section-title">Active Poll</div><div class="section-sub">${poll.total} total votes</div></div>
+          <span class="badge info">Live</span>
+        </div>
+        <div style="font-size:13.5px;font-weight:600;margin-bottom:14px">${poll.title}</div>
+        ${pollOpts}
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:12px;color:var(--text2)">Ends in 2 days</span>
+          <button class="action-btn primary" style="font-size:11.5px">Close Poll</button>
+        </div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:14px 18px 10px" class="section-header">
+          <div><div class="section-title">Pending Payments</div></div>
+          <span class="view-all" onclick="setPage('transactions')">View all →</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table><thead><tr><th>Student</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody>${pmt}</tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feedback + Quick Actions -->
+  <div class="grid2" style="margin-bottom:4px">
+    <div class="card">
+      <div class="section-header" style="margin-bottom:14px">
+        <div><div class="section-title">Recent Feedback</div><div class="section-sub">Avg rating: 3.5 / 5</div></div>
+        <span class="view-all" onclick="setPage('feedback')">View all →</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${fb}</div>
+    </div>
+    <div class="card">
+      <div class="section-title" style="margin-bottom:14px">Quick Actions</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+        ${[
+          {icon:`<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>`,title:'Add Student',sub:'Enroll new'},
+          {icon:`<path d="M22 17H2a3 3 0 0 0 3-3V9a7 7 0 0 1 14 0v5a3 3 0 0 0 3 3zm-8.27 4a2 2 0 0 1-3.46 0"/>`,title:'Announce',sub:'Post update'},
+          {icon:`<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>`,title:'Mark Present',sub:'Today\'s roll'},
+          {icon:`<path d="M18 20V10M12 20V4M6 20v-6"/>`,title:'New Poll',sub:'Create vote'},
+          {icon:`<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/>`,title:'Menu Update',sub:'Edit meals'},
+          {icon:`<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>`,title:'Collect Fee',sub:'Send reminder'},
+        ].map(q=>`<div class="qac" onclick="alert('Quick action: ${q.title}')">
+          <div class="qac-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${q.icon}</svg></div>
+          <div class="qac-title">${q.title}</div>
+          <div class="qac-sub">${q.sub}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function getChartColors(){
+  const d = isDark;
+  return {
+    gridColor: d ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)',
+    tickColor: d ? '#64748b' : '#9ca3af',
+    textColor: d ? '#94a3b8' : '#6b7280',
+  };
+}
+
+function renderCharts(){
+  const {gridColor,tickColor} = getChartColors();
+  const baseOpts = {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{color:gridColor},ticks:{color:tickColor,font:{size:11}}},
+      y:{grid:{color:gridColor},ticks:{color:tickColor,font:{size:11}}}
+    }
+  };
+
+  const g1 = document.getElementById('chartGrowth');
+  if(g1){
+    chartInstances.growth = new Chart(g1,{
+      type:'line',
+      data:{
+        labels:['Jan','Feb','Mar','Apr','May','Jun'],
+        datasets:[{
+          label:'Students',
+          data:[290,298,308,318,330,342],
+          borderColor:'#4f46e5',backgroundColor:'rgba(79,70,229,0.1)',
+          fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#4f46e5',borderWidth:2
+        }]
+      },
+      options:{...baseOpts}
+    });
+  }
+  const g2 = document.getElementById('chartRevenue');
+  if(g2){
+    chartInstances.revenue = new Chart(g2,{
+      type:'bar',
+      data:{
+        labels:['Jan','Feb','Mar','Apr','May','Jun'],
+        datasets:[{
+          label:'Revenue (₹L)',
+          data:[8.2,8.8,9.1,10.2,10.1,10.9],
+          backgroundColor:'rgba(16,185,129,0.75)',
+          borderRadius:5,borderSkipped:false
+        }]
+      },
+      options:{...baseOpts}
+    });
+  }
+  const g3 = document.getElementById('chartAttendance');
+  if(g3){
+    chartInstances.attendance = new Chart(g3,{
+      type:'line',
+      data:{
+        labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+        datasets:[{
+          label:'Attendance %',
+          data:[85,89,91,88,92,78,72],
+          borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,0.1)',
+          fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#f59e0b',borderWidth:2
+        }]
+      },
+      options:{...baseOpts,scales:{...baseOpts.scales,y:{...baseOpts.scales.y,min:60,max:100}}}
+    });
+  }
+}
+
+// Init
+renderPage('dashboard');
+</script>
+</body>
+</html>
